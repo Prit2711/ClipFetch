@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipFetch: save videos and images from a link</title>
+<meta name="description" content="Paste a link from YouTube, Instagram, TikTok, X, Reddit and more. Pick a quality and save the file.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E9EEF4; --panel:#FFFFFF; --ink:#12203A; --muted:#5B6A82; --line:#CBD5E3;
+  --accent:#2748F0; --accent-ink:#FFFFFF; --soft:#F3F6FA; --bad:#B42318; --good:#0F7B4B;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0E1626; --panel:#16223A; --ink:#E8EEF8; --muted:#97A5BE; --line:#2A3A59;
+         --accent:#6C86FF; --accent-ink:#0B1226; --soft:#1B2A47; --bad:#FF8A80; --good:#5FD8A0; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.02em}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.status.ok .dot{background:var(--good)} .status.wait .dot{background:#E0A100}
+.status.wait .dot{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+h1{font-family:var(--display);font-weight:800;font-size:clamp(38px,8vw,64px);line-height:1;letter-spacing:-.035em;margin:44px 0 12px}
+.lead{color:var(--muted);max-width:52ch;margin:0 0 26px}
+
+/* the paste slot: the one memorable element */
+.slot{position:relative;background:var(--panel);border:2px solid var(--ink);border-radius:14px;padding:8px;display:flex;gap:8px;box-shadow:6px 6px 0 var(--ink)}
+.slot input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;padding:14px 12px}
+.slot input::placeholder{color:var(--muted)}
+.slot input:focus{outline:none}
+.slot:focus-within{border-color:var(--accent);box-shadow:6px 6px 0 var(--accent)}
+.btn{font:inherit;font-weight:600;border:0;border-radius:9px;padding:0 20px;min-height:48px;cursor:pointer;background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.btn.small{min-height:38px;padding:0 14px;font-size:14px}
+.hint{font-size:13px;color:var(--muted);margin:14px 2px 0}
+
+.msg{margin-top:18px;padding:14px 16px;border-radius:10px;background:var(--panel);border:1px solid var(--line);display:none}
+.msg.show{display:block}
+.msg.err{border-color:var(--bad);color:var(--bad)}
+.msg b{display:block;margin-bottom:2px}
+
+.card{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.preview{display:flex;gap:16px;padding:16px;border-bottom:1px solid var(--line)}
+.preview img{width:132px;height:92px;object-fit:cover;border-radius:8px;background:var(--soft);flex:none}
+.preview h2{font-family:var(--display);font-size:19px;line-height:1.25;margin:0 0 6px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.preview p{margin:0;color:var(--muted);font-size:14px}
+.sec{padding:16px}
+.sec + .sec{border-top:1px solid var(--line)}
+.sec h3{font-family:var(--display);font-size:16px;margin:0 0 10px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--soft);border-radius:10px}
+.row .q{font-weight:600;min-width:64px}
+.row .meta{color:var(--muted);font-size:14px;flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.tile{background:var(--soft);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.tile img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--line)}
+.tile .btn{border-radius:0;min-height:40px;font-size:14px}
+.sec-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.sec-head h3{margin:0}
+
+.recent{margin-top:34px}
+.recent h3{font-family:var(--display);font-size:16px;margin:0 0 8px}
+.recent ul{list-style:none;margin:0;padding:0}
+.recent li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0}
+.recent button.item{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
+.recent button.item:hover{text-decoration:underline}
+.link{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;padding:0}
+footer{margin-top:46px;font-size:13px;color:var(--muted)}
+
+.skeleton{height:120px;border-radius:14px;margin-top:26px;background:linear-gradient(90deg,var(--soft),var(--panel),var(--soft));background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion: reduce){ .status.wait .dot,.skeleton{animation:none} }
+@media (max-width:520px){
+  .slot{flex-direction:column;box-shadow:4px 4px 0 var(--ink)}
+  .slot:focus-within{box-shadow:4px 4px 0 var(--accent)}
+  .slot .btn{width:100%}
+  .preview{flex-direction:column}.preview img{width:100%;height:170px}
+  .row{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">ClipFetch</div>
+    <div class="status wait" id="status" role="status"><span class="dot"></span><span id="statusText">Starting server...</span></div>
+  </div>
+
+  <h1>Paste a link.<br>Save the file.</h1>
+  <p class="lead">Works with YouTube, Instagram, TikTok, Facebook, X, Reddit, Pinterest, Vimeo and direct image links.</p>
+
+  <form class="slot" id="form" autocomplete="off">
+    <input id="url" type="url" inputmode="url" placeholder="https://..." aria-label="Link to a video or image" required>
+    <button class="btn ghost" type="button" id="paste">Paste</button>
+    <button class="btn" type="submit" id="go">Get media</button>
+  </form>
+  <p class="hint" id="hint">The first request can take up to a minute while the free server wakes up.</p>
+
+  <div class="msg" id="msg" role="alert"></div>
+  <div id="loading"></div>
+  <div id="result"></div>
+
+  <section class="recent" id="recentBox" hidden>
+    <div class="sec-head"><h3>Recent links</h3><button class="link" id="clear">Clear list</button></div>
+    <ul id="recent"></ul>
+  </section>
+
+  <footer>Only save content you own or have permission to download.</footer>
+</div>
+
+<script>
+const API = "https://clipfetch-backend-h4sn.onrender.com";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mb = b => b ? (b/1048576).toFixed(1) + " MB" : "";
+const fileName = t => (t || "media").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "media";
+const dlUrl = (u, name) => `${API}/api/download?u=${encodeURIComponent(u)}&name=${encodeURIComponent(name)}`;
+const height = q => parseInt(String(q).replace(/\D/g, ""), 10) || 0;
+
+function site(u){
+  try{
+    const h = new URL(u).hostname.replace(/^www\./, "");
+    const map = {"youtu.be":"YouTube","youtube.com":"YouTube","instagram.com":"Instagram","tiktok.com":"TikTok","facebook.com":"Facebook","fb.watch":"Facebook","x.com":"X","twitter.com":"X","reddit.com":"Reddit","pinterest.com":"Pinterest","vimeo.com":"Vimeo","soundcloud.com":"SoundCloud"};
+    for(const k in map) if(h === k || h.endsWith("." + k)) return map[k];
+    return h;
+  }catch(e){ return ""; }
+}
+
+/* server status */
+let tries = 0;
+async function checkServer(){
+  const box = $("status"), txt = $("statusText");
+  try{
+    const r = await fetch(API + "/api/health", {cache:"no-store"});
+    if(!r.ok) throw 0;
+    box.className = "status ok"; txt.textContent = "Server ready";
+  }catch(e){
+    box.className = "status wait";
+    txt.textContent = tries++ < 12 ? "Waking up the server..." : "Server not responding";
+    if(tries < 40) setTimeout(checkServer, 5000);
+  }
+}
+checkServer();
+
+/* messages */
+function say(title, body, isErr){
+  const m = $("msg");
+  m.className = "msg show" + (isErr ? " err" : "");
+  m.innerHTML = `<b>${esc(title)}</b>${esc(body || "")}`;
+}
+function hush(){ $("msg").className = "msg"; }
+
+function friendlyError(raw){
+  const t = String(raw || "").toLowerCase();
+  if(t.includes("login") || t.includes("cookies") || t.includes("private") || t.includes("sign in"))
+    return ["This post needs a login", "Private posts and age-restricted videos can't be saved. Try a public link."];
+  if(t.includes("unsupported url"))
+    return ["Link not supported", "Check that the link points to a video or image post, not a profile or home page."];
+  if(t.includes("bot") || t.includes("429") || t.includes("403"))
+    return ["The site blocked the request", "Some sites block servers. Try again in a few minutes or try another link."];
+  return ["Could not get this link", raw || "Check the link and try again."];
+}
+
+/* recent */
+const read = () => { try{ return JSON.parse(localStorage.getItem("cf_recent") || "[]"); }catch(e){ return []; } };
+const write = a => { try{ localStorage.setItem("cf_recent", JSON.stringify(a)); }catch(e){} };
+function drawRecent(){
+  const a = read();
+  $("recentBox").hidden = !a.length;
+  $("recent").innerHTML = a.map((x,i) => `<li><button class="item" data-i="${i}" title="${esc(x.u)}">${esc(x.t)}</button><span class="hint" style="margin:0">${esc(site(x.u))}</span></li>`).join("");
+}
+$("recent").addEventListener("click", e => {
+  const b = e.target.closest("button.item"); if(!b) return;
+  $("url").value = read()[b.dataset.i].u; run();
+});
+$("clear").onclick = () => { write([]); drawRecent(); };
+drawRecent();
+
+/* fetch media */
+async function run(){
+  const url = $("url").value.trim();
+  if(!url) return;
+  hush(); $("result").innerHTML = "";
+  $("loading").innerHTML = '<div class="skeleton"></div>';
+  $("go").disabled = true; $("go").textContent = "Getting...";
+  try{
+    const r = await fetch(API + "/api/info", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({url})
+    });
+    let d = {}; try{ d = await r.json(); }catch(e){}
+    if(!r.ok) throw new Error(d.detail || "Request failed (" + r.status + ")");
+    show(d, url);
+    const list = read().filter(x => x.u !== url);
+    list.unshift({t:d.title || url, u:url}); write(list.slice(0, 8)); drawRecent();
+  }catch(e){
+    const msg = e.message === "Failed to fetch"
+      ? ["Can't reach the server", "It may still be waking up. Wait 30 seconds and try again."]
+      : friendlyError(e.message);
+    say(msg[0], msg[1], true);
+  }
+  $("loading").innerHTML = "";
+  $("go").disabled = false; $("go").textContent = "Get media";
+}
+
+function show(d, url){
+  const name = fileName(d.title);
+  const vids = (d.formats || []).filter(f => f.kind === "video").sort((a,b) => height(b.quality) - height(a.quality));
+  const auds = (d.formats || []).filter(f => f.kind === "audio");
+  const imgs = d.images || [];
+  if(!vids.length && !auds.length && !imgs.length){
+    say("Nothing to save here", "No video or image was found at this link.", true); return;
+  }
+  const row = (f, icon) => `<div class="row"><span class="q">${esc(f.quality)}</span><span class="meta">${esc(f.ext).toUpperCase()}${f.size ? " · " + mb(f.size) : ""}</span><a class="btn small" href="${dlUrl(f.url, name + "." + f.ext)}">Save ${icon}</a></div>`;
+  let h = `<div class="card"><div class="preview">${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ""}<div><h2>${esc(d.title)}</h2><p>${esc(site(url))}</p></div></div>`;
+  if(vids.length) h += `<div class="sec"><h3>Video</h3><div class="rows">${vids.map(f => row(f, "video")).join("")}</div></div>`;
+  if(auds.length) h += `<div class="sec"><h3>Audio only</h3><div class="rows">${auds.map(f => row(f, "audio")).join("")}</div></div>`;
+  if(imgs.length){
+    h += `<div class="sec"><div class="sec-head"><h3>${imgs.length > 1 ? imgs.length + " images" : "Image"}</h3>${imgs.length > 1 ? '<button class="btn small ghost" id="all">Save all images</button>' : ""}</div><div class="grid">`;
+    imgs.forEach((u,i) => { h += `<div class="tile"><img src="${esc(u)}" alt="Image ${i+1}" loading="lazy" referrerpolicy="no-referrer"><a class="btn small img-dl" href="${dlUrl(u, name + "_" + (i+1) + ".jpg")}">Save</a></div>`; });
+    h += "</div></div>";
+  }
+  $("result").innerHTML = h + "</div>";
+  const all = $("all");
+  if(all) all.onclick = () => document.querySelectorAll(".img-dl").forEach((a,i) => setTimeout(() => a.click(), i * 800));
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); run(); });
+$("paste").onclick = async () => {
+  try{
+    const t = await navigator.clipboard.readText();
+    if(t){ $("url").value = t.trim(); $("url").focus(); }
+  }catch(e){ say("Can't read the clipboard", "Long-press the box and choose Paste instead.", true); }
+};
+</script>
+</body>
+</html>
